@@ -1,4 +1,4 @@
-# Copyright (C) 1993-2013 Yukihiro Matsumoto. All rights reserved.
+# Copyright (C) 1993-2026 Yukihiro Matsumoto. All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
 # modification, are permitted provided that the following conditions
@@ -30,29 +30,27 @@ require 'tmpdir'
 # they alledge relieves these security issues, and there's no user-serviceable
 # way to change the permissions. Do not enable this patch unless you are
 # absolutely certain this is reasonable for you.
-# Based on Ruby 2.7 code at https://github.com/ruby/ruby/blob/67f1cd20bfb97ff6e5a15d27c8ef06cdb97ed37a/lib/tmpdir.rb#L18-L34
+# Based on Ruby 3.3.14 code at https://github.com/ruby/ruby/blob/f4c37f481b434fd34a132bdb91992bfde162aef8/lib/tmpdir.rb#L23-L44
 
 class Dir
   ##
   # Returns the operating system's temporary file path.
 
   def self.tmpdir
-    tmp = nil
-    [ENV['TMPDIR'], ENV['TMP'], ENV['TEMP'], @@systmpdir, '/tmp', '.'].each do |dir|
-      next unless dir
-
-      dir = File.expand_path(dir)
-      begin
-        if (stat = File.stat(dir)) && stat.directory? && stat.writable?
-          tmp = dir
-          break
-        end
-      rescue StandardError
-        nil
+    ['TMPDIR', 'TMP', 'TEMP', ['system temporary path', SYSTMPDIR], ['/tmp']*2, ['.']*2].find do |name, dir|
+      unless dir
+        next if !(dir = ENV[name] rescue next) or dir.empty?
       end
-    end
-    raise ArgumentError, 'could not find a temporary directory' unless tmp
-
-    tmp
+      dir = File.expand_path(dir)
+      stat = File.stat(dir) rescue next
+      case
+      when !stat.directory?
+        warn "#{name} is not a directory: #{dir}"
+      when !stat.writable?
+        warn "#{name} is not writable: #{dir}"
+      else
+        break dir
+      end
+    end or raise ArgumentError, "could not find a temporary directory"
   end
 end
